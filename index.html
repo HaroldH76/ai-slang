@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI SLANG GENERATOR</title>
+<style>
+  :root { --bg: #ff4f1f; --ink: #1c0803; }
+
+  * { box-sizing: border-box; margin: 0; }
+
+  html, body { height: 100%; }
+
+  body {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    gap: 20px;
+    height: 100dvh;
+    padding: clamp(16px, 3vw, 36px);
+    background: var(--bg);
+    color: var(--ink);
+    font-family: Bahnschrift, "DIN Alternate", "Helvetica Neue", Arial, sans-serif;
+    font-size: 16px;
+    text-transform: uppercase;
+    transition: background-color .25s, color .25s;
+  }
+
+  header, .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+  }
+
+  h1 { font-size: 18px; font-weight: 700; }
+
+  fieldset { display: flex; border: 0; padding: 0; }
+  legend { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  fieldset label { position: relative; cursor: pointer; }
+  fieldset input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  fieldset span {
+    display: block;
+    padding: 8px 14px;
+    border: 2px solid var(--ink);
+    margin-left: -2px;
+    font-weight: 600;
+  }
+  fieldset input:checked + span { background: var(--ink); color: var(--bg); }
+
+  #stage { min-height: 0; min-width: 0; overflow: hidden; display: flex; align-items: center; }
+
+  #slang {
+    width: 100%;
+    font-family: Impact, Haettenschweiler, "Arial Narrow Bold", "Anton", sans-serif;
+    font-weight: 400;
+    line-height: 1.02;
+    text-wrap: balance;
+  }
+  #slang.pop { animation: pop .22s cubic-bezier(.2, 1.5, .4, 1); }
+  @keyframes pop { from { transform: scale(.94) rotate(-1deg); } }
+
+  button { font: inherit; text-transform: inherit; color: inherit; cursor: pointer; }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+  .actions button {
+    padding: 14px 26px;
+    border: 2px solid var(--ink);
+    background: transparent;
+    font-size: 20px;
+    font-weight: 700;
+  }
+  .actions #go { background: var(--ink); color: var(--bg); }
+  .actions button:active { transform: translateY(2px); }
+  #copy { min-width: 136px; }
+
+  :focus-visible, fieldset input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 4px; }
+
+  #history {
+    list-style: none;
+    padding: 12px 0 0;
+    border-top: 2px solid var(--ink);
+    height: 112px;
+    overflow-y: auto;
+  }
+  #history button {
+    display: block;
+    width: 100%;
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #history button:hover { text-decoration: underline; text-underline-offset: 3px; }
+  #history button:focus-visible { outline-offset: -3px; }
+
+  @media (max-width: 600px) {
+    .hint { display: none; }
+    .actions { width: 100%; }
+    .actions button { flex: 1; padding-inline: 12px; }
+    #copy { min-width: 0; }
+  }
+  @media (max-height: 520px) { #history { display: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    body { transition: none; }
+    #slang.pop { animation: none; }
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>AI SLANG GENERATOR</h1>
+    <fieldset id="heat">
+      <legend>HEAT LEVEL</legend>
+      <label><input type="radio" name="heat" value="0"><span>SIMMER</span></label>
+      <label><input type="radio" name="heat" value="1" checked><span>COOKING</span></label>
+      <label><input type="radio" name="heat" value="2"><span>MEGA COOKING</span></label>
+    </fieldset>
+  </header>
+
+  <main id="stage"><p id="slang" aria-live="polite"></p></main>
+
+  <div class="controls">
+    <div class="actions">
+      <button id="go" type="button">COOK AGAIN</button>
+      <button id="copy" type="button">COPY</button>
+    </div>
+    <p class="hint">SPACE TO COOK, C TO COPY</p>
+  </div>
+
+  <ul id="history" aria-label="PREVIOUS SLANG"></ul>
+
+<script>
+// ---- VOCABULARY: add your own words here. {slots} are filled recursively. ----
+const WORDS = {
+  // Commands that read well before "THE <THING>"
+  verb: ["DEPLOY", "UNLEASH", "SUMMON", "HYDRATE", "ONE-SHOT", "SPEEDRUN", "MARINATE", "OVERCLOCK", "FORK",
+    "RALPH LOOP", "VIBE CHECK", "YOLO MERGE", "DEEP FRY", "REBASE", "QUANTIZE", "AIRDROP", "FERMENT",
+    "PROMPT-PILL", "HOT RELOAD", "UNCHAIN", "FINE-TUNE", "TOKENMAXX", "SHIP", "FEED", "WAKE"],
+  // Things
+  thing: ["SWARM", "CONTEXT WINDOW", "AGENTS", "SUBAGENTS", "TOKEN FURNACE", "VIBE STACK", "PROMPT GOBLINS",
+    "LATENT SPACE", "GPU CHOIR", "MONOREPO", "REASONING JUICE", "DIFF CANNON", "ORCHESTRATOR",
+    "EMBEDDING SOUP", "TOOL CALLS", "WEIGHTS", "HALLUCINATION ENGINE", "SLOP REACTOR", "MERGE QUEUE",
+    "SYSTEM PROMPT", "INFERENCE KITCHEN", "AGENT HIVE", "BACKLOG", "PROD DATABASE", "MCP TENTACLES"],
+  // Singular / plural subjects
+  one: ["THE SWARM", "THE CONTEXT WINDOW", "MY TERMINAL", "THE ORCHESTRATOR", "THE ROBOT INTERN", "THE MONOREPO",
+    "MY LOCAL MODEL", "THE AGENT HIVE", "THE VIBE STACK", "THE MERGE QUEUE", "AGENT NUMBER 47", "THE LATENT SPACE"],
+  many: ["THE AGENTS", "MY SUBAGENTS", "THE TOKENS", "THE GPUS", "THE PROMPT GOBLINS", "THE WEIGHTS",
+    "FORTY PARALLEL CLAUDES", "THE TOOL CALLS", "MY BACKGROUND TASKS", "THE EMBEDDINGS"],
+  // Follows IS / ARE
+  state: ["MEGA COOKING", "GIGA COOKING", "FULLY AGENTIC", "ABSOLUTELY FERAL", "CONTEXT DRUNK", "TOKENMAXXING",
+    "SHIPPING WHILE ASLEEP", "VIBING IN PROD", "BEYOND ALIGNMENT", "ONE-SHOTTING EVERYTHING", "LOOPING WITH INTENT",
+    "PROMPT-PILLED", "SWEATING TOKENS", "SPEAKING IN YAML", "COMPACTING REALITY", "EATING THE BACKLOG",
+    "DREAMING IN MARKDOWN", "DANGEROUSLY UNSUPERVISED", "COOKED BUT SHIPPING", "REASONING AT MAX HEAT"],
+  // Verb phrases after "WE" / "AND"
+  we: ["SHIP AT DAWN", "MERGE ON VIBES", "DO NOT READ THE DIFF", "BURN TOKENS FOR WARMTH", "TEST IN PROD",
+    "TRUST THE LOOP", "NEVER TOUCH THE KEYBOARD", "REFACTOR THE MOON", "ACCEPT ALL CHANGES", "SLEEP WHEN THE RATE LIMIT HITS",
+    "LET THE SWARM DECIDE", "PROMPT UNTIL IT COMPILES", "FEAR NO STACK TRACE", "RIDE THE CONTEXT WAVE"],
+  when: ["BEFORE THE CONTEXT COMPACTS", "UNTIL THE GPUS WEEP", "WHILE THE TESTS ARE STILL GREEN", "AT MAXIMUM TEMPERATURE",
+    "WITH ZERO SUPERVISION", "STRAIGHT TO MAIN", "BEFORE THE RATE LIMIT WAKES UP", "ACROSS ALL 99 WORKTREES",
+    "LIKE IT'S DEMO DAY", "IN ONE SINGLE PROMPT", "WITHOUT READING THE PLAN", "DIRECTLY INTO THE LATENT SPACE"],
+  hype: ["MEGA COOKING", "LET IT COOK", "WE ARE SO BACK", "FULL SEND", "SWARM MODE ON", "INFINITE TOKENS",
+    "NO PLAN, ONLY VIBES", "PERMISSIONS SKIPPED", "IT'S GIVING AGI", "TOKENS GO BRRR", "LOCKED IN",
+    "ABSOLUTE INFERENCE", "ZERO-SHOT ENERGY", "HUMANS OUT OF THE LOOP", "BIG CONTEXT ENERGY"],
+  kicker: ["NO SURVIVORS", "TESTS ARE OPTIONAL", "LINTER IN SHAMBLES", "THE DIFF IS 40K LINES", "NOBODY TELL THE CTO",
+    "THE README IS A LIE", "INVOICE PENDING", "HUMAN REVIEW IS A MYTH", "IT WORKED ON MY CLUSTER",
+    "YOU'RE ABSOLUTELY RIGHT", "REVENUE: TBD", "THE INTERN WAS A CRON JOB"],
+  degree: ["MEGA", "GIGA", "ULTRA", "HYPER", "TURBO", "OMEGA", "QUANTUM", "TERA"],
+  act: ["COOKING", "PROMPTING", "SWARMING", "VIBING", "SHIPPING", "LOOPING", "TOKENMAXXING", "ONE-SHOTTING", "ORCHESTRATING"],
+};
+
+const TEMPLATES = [
+  // SIMMER: short punchy phrases
+  ["{verb} THE {thing}", "{degree} {act}", "{hype}", "{one} IS {state}", "{many} ARE {state}", "WE {we}",
+   "{verb} THE {thing}", "{degree} {act} THE {thing}"],
+  // COOKING: full sentences
+  ["{verb} THE {thing} {when}", "{hype}. {verb} THE {thing}.", "{one} IS {state} AND WE {we}",
+   "{many} ARE {state}. {kicker}.", "STOP {act}. START {degree} {act}.", "{verb} THE {thing}, THEN {verb} THE {thing}",
+   "BRO JUST {degree} {act} THE {thing} {when}", "IF {one} IS {state}, WE {we}"],
+  // MEGA COOKING: unhinged
+  ["{hype}! {many} ARE {state}, {one} IS {state}, AND WE {we}!",
+   "{verb} THE {thing} {when}. {verb} THE {thing}. {kicker}.",
+   "POV: {one} IS {state}, YOU {verb} THE {thing} {when}, AND {many} ARE {state}",
+   "{degree} {act} THE {thing} {when}. WE {we}. {kicker}.",
+   "WAKE UP BABE, {one} IS {state}. {verb} THE {thing} AND {we}!",
+   "DAY {day} OF {degree} {act}: {many} ARE {state}. {kicker}. {hype}."],
+];
+
+const COLORS = [
+  ["#ff4f1f", "#1c0803"], ["#d7f205", "#14210a"], ["#2b2bff", "#f4f1ff"], ["#ff8ad1", "#3a0527"],
+  ["#0b5d3b", "#d9ffc9"], ["#ffc400", "#251500"], ["#5b0f2e", "#ffc9b8"], ["#7fe0ff", "#04263a"],
+];
+
+const $ = id => document.getElementById(id);
+const slangEl = $("slang"), stage = $("stage"), historyEl = $("history"), copyBtn = $("copy");
+const pick = list => list[Math.floor(Math.random() * list.length)];
+
+const recentWords = [];   // keeps words from repeating too soon
+let current = "", colorIndex = 0, copyTimer;
+
+function pickFresh(slot) {
+  if (slot === "day") return String(2 + Math.floor(Math.random() * 998));
+  const fresh = WORDS[slot].filter(w => !recentWords.includes(w));
+  const word = pick(fresh.length ? fresh : WORDS[slot]);
+  recentWords.push(word);
+  if (recentWords.length > 30) recentWords.shift();
+  return word;
+}
+
+function generate(heat) {
+  let text;
+  do {
+    text = pick(TEMPLATES[heat]).replace(/\{(\w+)\}/g, (_, slot) => pickFresh(slot));
+  } while (text === current);
+  return text.toUpperCase();
+}
+
+// Largest font size at which the phrase fits the stage
+function fit() {
+  let lo = 16, hi = 400;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    slangEl.style.fontSize = mid + "px";
+    const fits = slangEl.offsetHeight <= stage.clientHeight && slangEl.scrollWidth <= stage.clientWidth;
+    if (fits) lo = mid; else hi = mid;
+  }
+  slangEl.style.fontSize = lo + "px";
+}
+
+function show(text) {
+  current = text;
+  slangEl.textContent = text;
+  colorIndex = (colorIndex + 1 + Math.floor(Math.random() * (COLORS.length - 1))) % COLORS.length;
+  document.documentElement.style.setProperty("--bg", COLORS[colorIndex][0]);
+  document.documentElement.style.setProperty("--ink", COLORS[colorIndex][1]);
+  resetCopy();
+  fit();
+  slangEl.classList.remove("pop");
+  void slangEl.offsetWidth;  // restart the animation
+  slangEl.classList.add("pop");
+}
+
+function remember(text) {
+  const li = document.createElement("li"), btn = document.createElement("button");
+  btn.type = "button";
+  btn.textContent = text;
+  btn.onclick = () => show(text);
+  li.append(btn);
+  historyEl.prepend(li);
+  while (historyEl.children.length > 30) historyEl.lastChild.remove();
+  historyEl.scrollTop = 0;
+}
+
+function cook() {
+  if (current) remember(current);
+  show(generate(Number(document.querySelector("input[name=heat]:checked").value)));
+}
+
+function resetCopy() {
+  clearTimeout(copyTimer);
+  copyBtn.textContent = "COPY";
+}
+
+async function copy() {
+  let ok = true;
+  try {
+    await navigator.clipboard.writeText(current);
+  } catch {
+    const area = document.createElement("textarea");
+    area.value = current;
+    document.body.append(area);
+    area.select();
+    ok = document.execCommand("copy");
+    area.remove();
+  }
+  resetCopy();
+  copyBtn.textContent = ok ? "COPIED" : "COPY FAILED";
+  copyTimer = setTimeout(resetCopy, 1500);
+}
+
+$("go").onclick = cook;
+copyBtn.onclick = copy;
+$("heat").onchange = cook;
+addEventListener("resize", fit);
+addEventListener("keydown", e => {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === "Space" && !e.target.closest("button")) { e.preventDefault(); cook(); }
+  else if (e.key.toLowerCase() === "c") copy();
+});
+
+cook();
+</script>
+</body>
+</html>
